@@ -117,6 +117,13 @@ file / feature that implements them in **`docs/TEST_CASE_MATRIX.md`**.
 - **Bonus 4 — Natural-language incident reporting** (`routers/report.py`, free text
   → structured signal through the same validation gate).
 
+## Extra hardening / polish
+- **Authenticated live feed** — the WebSocket requires a valid JWT (`?token=`), so
+  the real-time channel isn't readable by an unauthenticated client either.
+- **Auto-escalation** — a CRITICAL incident left unacknowledged past
+  `ESCALATE_AFTER_S` pulses an "UNACKNOWLEDGED — ESCALATED" banner and is badged
+  in the incident log; acknowledging clears it. (`backend/tests/feature_test.py`)
+
 ## Documentation & video
 - `docs/SYSTEM_DOCUMENTATION.md` — the source for the required PDF (architecture,
   circuit diagram, API docs, DB schema/ER diagram, risk formula + justification).

@@ -42,6 +42,9 @@ class Settings:
     RECOVERY_DECAY_S: float = 4.0   # informational: how long the node decays flame (TC1d)
     FLIP_DEBOUNCE_S: float = 6.0    # a zone that recovers then re-fires inside this window
                                     # re-uses the open incident instead of spamming (TC7c)
+    ESCALATE_AFTER_S: float = float(os.getenv("SCSRG_ESCALATE_AFTER_S", "20"))
+                                    # a CRITICAL incident left UNACKNOWLEDGED this long is
+                                    # auto-escalated (louder alert on the dashboard)
 
     # --- Priority ranking ---
     # When several zones are CRITICAL at once we rank by risk, then occupancy,

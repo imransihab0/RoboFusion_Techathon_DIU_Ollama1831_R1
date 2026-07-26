@@ -53,7 +53,9 @@ export function connectWS(onSnapshot, onStatus) {
   let ws, closed = false
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
   function open() {
-    ws = new WebSocket(`${proto}://${location.host}/ws`)
+    // token travels as a query param — WebSockets can't carry an auth header
+    const qs = token ? `?token=${encodeURIComponent(token)}` : ''
+    ws = new WebSocket(`${proto}://${location.host}/ws${qs}`)
     ws.onopen = () => onStatus && onStatus(true)
     ws.onmessage = (e) => {
       const msg = JSON.parse(e.data)

@@ -1,13 +1,14 @@
 """Incident history, timeline and acknowledgment (TC8b, TC8c, TC14, TC7b, TC19)."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..database import get_db
 from ..models import Incident, User, Zone
 from ..security import current_user
@@ -27,6 +28,11 @@ def _incident_dict(inc: Incident, zone_name: str) -> dict:
         "acknowledged_at": inc.acknowledged_at.isoformat() + "Z" if inc.acknowledged_at else None,
         "resolved_at": inc.resolved_at.isoformat() + "Z" if inc.resolved_at else None,
         "duration_s": ((inc.resolved_at or datetime.utcnow()) - inc.created_at).total_seconds(),
+        # escalated == still OPEN (unacknowledged) past the deadline. Same age-based
+        # rule as the zone flag so the two never disagree; the AUTO_ESCALATED event
+        # in the timeline is the audit trail.
+        "escalated": (inc.status == "OPEN"
+                      and inc.created_at < datetime.utcnow() - timedelta(seconds=settings.ESCALATE_AFTER_S)),
     }
 
 

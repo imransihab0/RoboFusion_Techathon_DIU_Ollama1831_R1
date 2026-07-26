@@ -57,7 +57,10 @@ export default function Incidents() {
                 <td>{r.id}</td>
                 <td>{r.zone}</td>
                 <td>{r.hazard_types.map(h => HAZARD_ICON[h] || h).join(' ')}</td>
-                <td><span className="pill" style={{ background: meta(r.peak_state).color }}>{r.status}</span></td>
+                <td>
+                  <span className="pill" style={{ background: meta(r.peak_state).color }}>{r.status}</span>
+                  {r.escalated && <span className="pill escalated-pill">ESCALATED</span>}
+                </td>
                 <td>{r.peak_score.toFixed(0)}</td>
                 <td>{Math.round(r.duration_s)}s</td>
                 <td>{r.source}</td>

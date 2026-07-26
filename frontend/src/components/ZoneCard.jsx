@@ -8,7 +8,9 @@ export default function ZoneCard({ z }) {
   const m = meta(z.state)
   const c = z.contributions || {}
   return (
-    <div className="zone-card" style={{ borderColor: m.color }}>
+    <div className={'zone-card' + (z.escalated ? ' escalated' : '')} style={{ borderColor: m.color }}>
+      {z.escalated &&
+        <div className="escalate-banner">⚠ UNACKNOWLEDGED — ESCALATED · respond now</div>}
       <div className="zone-head">
         <span className="zone-name">{z.name}</span>
         <span className="state-badge" style={{ background: m.color }}>

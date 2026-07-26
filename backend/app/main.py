@@ -15,7 +15,8 @@ from .config import settings
 from .database import Base, SessionLocal, engine
 from .ml.predictor import predictor
 from .routers import admin, auth, incidents, ingest, report, zones
-from .services import build_snapshot, mark_stale_offline
+from .security import decode_token
+from .services import auto_escalate, build_snapshot, mark_stale_offline
 from .ws import manager
 
 _bg_task = None
@@ -27,7 +28,9 @@ async def _offline_sweeper():
         await asyncio.sleep(3)
         db = SessionLocal()
         try:
-            if mark_stale_offline(db) and manager.has_clients():
+            offline_changed = mark_stale_offline(db)
+            escalated_changed = auto_escalate(db)
+            if (offline_changed or escalated_changed) and manager.has_clients():
                 await manager.broadcast({"type": "snapshot", "data": build_snapshot(db)})
         finally:
             db.close()
@@ -84,7 +87,14 @@ def ping():
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     """Dashboards connect here for live state pushes (TC12a). On connect we send
-    a full snapshot so a fresh/reconnecting client is never stale (TC23d)."""
+    a full snapshot so a fresh/reconnecting client is never stale (TC23d).
+
+    The live feed requires a valid JWT, passed as ?token= (browsers can't set an
+    Authorization header on a WebSocket) — an unauthenticated client is rejected
+    just like the REST API (TC10b)."""
+    if decode_token(ws.query_params.get("token")) is None:
+        await ws.close(code=1008)   # policy violation
+        return
     await manager.connect(ws)
     db = SessionLocal()
     try:

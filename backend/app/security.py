@@ -54,6 +54,18 @@ def make_token(user: User) -> str:
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALG)
 
 
+def decode_token(token: Optional[str]) -> Optional[dict]:
+    """Validate a JWT and return its payload, or None. Used for the WebSocket
+    handshake, where the token arrives as a ?token= query param (browsers can't
+    set an Authorization header on a WebSocket)."""
+    if not token:
+        return None
+    try:
+        return jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALG])
+    except jwt.PyJWTError:
+        return None
+
+
 def current_user(token: Optional[str] = Depends(oauth2),
                  db: Session = Depends(get_db)) -> User:
     if not token:

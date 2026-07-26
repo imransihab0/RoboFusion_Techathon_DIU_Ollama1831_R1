@@ -26,7 +26,7 @@ Maps every Round-1 test case (and bonuses) to **where it's implemented** and
 | 7d | new incident after resolution | latest-resolved window check | inspect incidents list |
 | 8 API | status/history/ack/override | `routers/*` | `/docs`; smoke_test |
 | 9 | restart recovery, offline cache | DB-persisted state; startup sweep | stop/start backend, zones reload |
-| 10 | zone + dashboard auth | `security.py` | smoke_test → PASS (401/403) |
+| 10 | zone + dashboard auth (REST **and** WebSocket) | `security.py`, WS `?token=` gate | smoke_test + feature_test → PASS (401/403, WS rejected) |
 | 11 | load + scaling reasoning | `simulator.py load`; docs §12 | run load test |
 
 ## Section C — Frontend (30)
@@ -35,7 +35,7 @@ Maps every Round-1 test case (and bonuses) to **where it's implemented** and
 | 12 | live map, priority queue + why, 2s identify | `App` WS, `PriorityQueue` | multizone scenario, watch grid + queue update live |
 | 13 | RBAC UI + backend | `App` (admin tab), `require_admin` | login as guard (no Admin tab); guard API override → 403 |
 | 14 | searchable timeline | `Incidents` filters + detail | filter status/hazard; open an incident |
-| 15 | attention beyond colour, multi-alert, clears | `Toasts` + `beep()` | trigger 2 zones → 2 toasts + audio; ack clears |
+| 15 | attention beyond colour, multi-alert, clears | `Toasts` + `beep()`; **auto-escalation** banner on unacked criticals | trigger 2 zones → 2 toasts + audio; leave one unacked → it escalates; ack clears |
 | 16 | mixed-state clarity, accessibility | icon+label+colour (`state.js`) | show grid in mixed states |
 
 ## Section D — Database (20)

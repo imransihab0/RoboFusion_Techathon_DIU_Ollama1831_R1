@@ -181,6 +181,39 @@ def acknowledge(db: Session, incident_id: int, user: User) -> dict:
         return {"acknowledged": True, "by": by, "incident_id": incident_id, "winner": False}
 
 
+# --------------------------------------------------------- auto-escalation ---
+def auto_escalate(db: Session) -> bool:
+    """Escalate any CRITICAL incident that has stayed OPEN (unacknowledged) longer
+    than ESCALATE_AFTER_S. Logged once per incident as AUTO_ESCALATED so it shows
+    up in the timeline and the dashboard can raise a louder alert. Acknowledging
+    the incident moves it out of OPEN, so it stops escalating."""
+    cutoff = datetime.utcnow() - timedelta(seconds=settings.ESCALATE_AFTER_S)
+    changed = False
+    overdue = (db.query(Incident)
+               .filter(Incident.status == "OPEN", Incident.created_at < cutoff)
+               .all())
+    for inc in overdue:
+        already = (db.query(IncidentEvent)
+                   .filter(IncidentEvent.incident_id == inc.id,
+                           IncidentEvent.event_type == "AUTO_ESCALATED")
+                   .first())
+        if not already:
+            _log(db, inc, "AUTO_ESCALATED", inc.peak_state, inc.peak_score,
+                 "unacknowledged for over %ds — escalated" % int(settings.ESCALATE_AFTER_S))
+            changed = True
+    if changed:
+        db.commit()
+    return changed
+
+
+def _zone_escalated(db: Session, zone_id: int) -> bool:
+    """True if the zone has an OPEN (unacknowledged) incident past the deadline."""
+    inc = _open_incident(db, zone_id)
+    if inc is None or inc.status != "OPEN":
+        return False
+    return inc.created_at < datetime.utcnow() - timedelta(seconds=settings.ESCALATE_AFTER_S)
+
+
 # --------------------------------------------------------- offline sweeping ---
 def mark_stale_offline(db: Session) -> bool:
     """Any zone that hasn't reported within OFFLINE_AFTER_S becomes OFFLINE,
@@ -246,6 +279,7 @@ def build_snapshot(db: Session) -> dict:
             "state": z.state, "risk_score": round(z.risk_score, 1), "occupied": z.occupied,
             "online": online, "contributions": contribs, "hazard_types": hazards,
             "predicted_risk": predicted, "trend": trend,
+            "escalated": _zone_escalated(db, z.id),
             "last_seen": z.last_seen.isoformat() + "Z" if z.last_seen else None,
         })
 

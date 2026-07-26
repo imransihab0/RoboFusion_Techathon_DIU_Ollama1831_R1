@@ -327,7 +327,7 @@ Base URL `http://localhost:8000`. Dashboard calls use `Authorization: Bearer
 | POST | `/api/admin/override` | **admin** | Manual override (force CRITICAL/SAFE) (TC13) |
 | GET | `/api/admin/health` | **admin** | System health + ML metrics (TC9) |
 | POST | `/api/report` | bearer | Natural-language incident report (Bonus 4) |
-| WS | `/ws` | — | Live snapshot pushes (TC12a) |
+| WS | `/ws?token=<jwt>` | bearer (query) | Live snapshot pushes (TC12a); rejects an invalid/absent token |
 
 **Example — ingest (request → response)**
 ```http
@@ -386,6 +386,11 @@ Content-Type: application/json
   caused the action.
 - **Cross-component consistency (TC25):** the dashboard reads all state from the
   backend/DB, so node LED, stored state and dashboard never drift.
+- **Auto-escalation:** a CRITICAL incident left **unacknowledged** past
+  `ESCALATE_AFTER_S` is auto-escalated — the zone card pulses with an
+  "UNACKNOWLEDGED — ESCALATED" banner and the incident is badged, logged as an
+  `AUTO_ESCALATED` timeline event. Acknowledging it clears the escalation
+  (reinforces TC15c).
 
 ---
 
@@ -393,7 +398,9 @@ Content-Type: application/json
 
 - **Zone auth:** per-zone API key checked against the `zones` table; unknown key →
   401 (TC10a).
-- **Dashboard auth:** JWT bearer tokens; no/invalid token → 401 (TC10b).
+- **Dashboard auth:** JWT bearer tokens; no/invalid token → 401 (TC10b). The
+  live WebSocket feed also requires a valid token (passed as `?token=`), so the
+  real-time channel isn't readable by an unauthenticated client either.
 - **RBAC:** roles `staff` (view + ack) and `admin` (+ override + health). The role
   is checked **on the backend** in every admin handler (`require_admin`), so a
   staff token is blocked even via a direct API call, not just a hidden button
