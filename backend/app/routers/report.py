@@ -110,13 +110,20 @@ async def nl_report(body: NLReport, db: Session = Depends(get_db),
                          state=risk.classify(score), risk_score=score,
                          note='NL report by %s: "%s"' % (user.username, body.text)))
     # a high-severity human report escalates the zone into the queue
-    if score >= settings.CRITICAL_AT and zone.state != risk.OFFLINE:
+    escalated_to_queue = score >= settings.CRITICAL_AT and zone.state != risk.OFFLINE
+    if escalated_to_queue:
         zone.state = risk.CRITICAL
         zone.critical_since = zone.critical_since or now
     db.commit()
 
     await manager.broadcast({"type": "snapshot", "data": build_snapshot(db)})
+    # Only claim a priority-queue entry when the report actually put the zone into
+    # it — a low/medium note is logged as an incident but doesn't raise the zone
+    # to CRITICAL, so promising a queue slot would be untrue.
+    tail = ("added to the priority queue." if escalated_to_queue
+            else "flagged for review (below the CRITICAL threshold, so not added to "
+                 "the priority queue).")
     reply = ("Understood: %s hazard in %s, severity %s. Logged as incident #%d and "
-             "added to the priority queue." % (hazard, zone.name, severity, inc.id))
+             "%s" % (hazard, zone.name, severity, inc.id, tail))
     return NLReportResult(understood=True, zone_key=zone_key, hazard_type=hazard,
                           severity=severity, reply=reply, incident_id=inc.id)

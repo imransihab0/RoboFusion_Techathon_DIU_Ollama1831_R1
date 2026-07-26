@@ -50,21 +50,36 @@ async def manual_override(body: OverrideRequest, db: Session = Depends(get_db),
         # dashboard number, the state and the ranking all agree (TC25).
         zone.risk_score = max(zone.risk_score, settings.CRITICAL_AT)
         zone.critical_since = zone.critical_since or now
-        inc = Incident(zone_id=zone.id, hazard_types="manual", status="OPEN",
-                       peak_score=zone.risk_score,
-                       peak_state=risk.CRITICAL, source="manual_override", created_at=now)
-        db.add(inc)
-        db.flush()
+        # Reuse an already-open incident instead of spawning a duplicate every
+        # click — otherwise a zone accrues multiple OPEN incidents that each
+        # auto-escalate forever and only one ever gets resolved.
+        inc = (db.query(Incident)
+               .filter(Incident.zone_id == zone.id,
+                       Incident.status.in_(["OPEN", "ACKNOWLEDGED"]))
+               .first())
+        if inc is None:
+            inc = Incident(zone_id=zone.id, hazard_types="manual", status="OPEN",
+                           peak_score=zone.risk_score,
+                           peak_state=risk.CRITICAL, source="manual_override", created_at=now)
+            db.add(inc)
+            db.flush()
+        else:
+            inc.peak_score = max(inc.peak_score, zone.risk_score)
         db.add(IncidentEvent(incident_id=inc.id, event_type="OVERRIDE",
                              state=risk.CRITICAL, risk_score=inc.peak_score, note=note))
     elif body.action == "force_safe":
         zone.state = risk.SAFE
+        # reset the score too so the state and the number agree (TC25) — a SAFE
+        # zone must not keep showing a CRITICAL score.
+        zone.risk_score = 0.0
         zone.critical_since = None
-        open_inc = (db.query(Incident)
-                    .filter(Incident.zone_id == zone.id,
-                            Incident.status.in_(["OPEN", "ACKNOWLEDGED"]))
-                    .first())
-        if open_inc:
+        # resolve EVERY open incident for the zone, not just the first, so none
+        # is orphaned OPEN (and left auto-escalating) after a clear.
+        open_incs = (db.query(Incident)
+                     .filter(Incident.zone_id == zone.id,
+                             Incident.status.in_(["OPEN", "ACKNOWLEDGED"]))
+                     .all())
+        for open_inc in open_incs:
             open_inc.status = "RESOLVED"
             open_inc.resolved_at = now
             db.add(IncidentEvent(incident_id=open_inc.id, event_type="OVERRIDE",

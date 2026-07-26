@@ -190,7 +190,8 @@ def auto_escalate(db: Session) -> bool:
     cutoff = datetime.utcnow() - timedelta(seconds=settings.ESCALATE_AFTER_S)
     changed = False
     overdue = (db.query(Incident)
-               .filter(Incident.status == "OPEN", Incident.created_at < cutoff)
+               .filter(Incident.status == "OPEN", Incident.peak_state == risk.CRITICAL,
+                       Incident.created_at < cutoff)
                .all())
     for inc in overdue:
         already = (db.query(IncidentEvent)
@@ -209,7 +210,7 @@ def auto_escalate(db: Session) -> bool:
 def _zone_escalated(db: Session, zone_id: int) -> bool:
     """True if the zone has an OPEN (unacknowledged) incident past the deadline."""
     inc = _open_incident(db, zone_id)
-    if inc is None or inc.status != "OPEN":
+    if inc is None or inc.status != "OPEN" or inc.peak_state != risk.CRITICAL:
         return False
     return inc.created_at < datetime.utcnow() - timedelta(seconds=settings.ESCALATE_AFTER_S)
 

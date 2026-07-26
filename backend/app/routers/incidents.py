@@ -31,7 +31,7 @@ def _incident_dict(inc: Incident, zone_name: str) -> dict:
         # escalated == still OPEN (unacknowledged) past the deadline. Same age-based
         # rule as the zone flag so the two never disagree; the AUTO_ESCALATED event
         # in the timeline is the audit trail.
-        "escalated": (inc.status == "OPEN"
+        "escalated": (inc.status == "OPEN" and inc.peak_state == "CRITICAL"
                       and inc.created_at < datetime.utcnow() - timedelta(seconds=settings.ESCALATE_AFTER_S)),
     }
 
