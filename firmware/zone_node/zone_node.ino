@@ -27,6 +27,7 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <esp_system.h>   // esp_random() for a per-boot sequence base
 
 // ----------------------- PER-ZONE CONFIG (edit these) -----------------------
 // Change these three lines to flash a different zone. API keys come from seed.py.
@@ -67,6 +68,12 @@ int  flameState     = 0;      // debounced 0/1
 int  pirReported    = 0;      // last reported motion
 int  pirCandidate   = 0;      // pending new state
 unsigned long pirSince = 0;   // when candidate first seen
+
+// Offline cache: readings taken while the network is down are buffered here and
+// resynced (oldest first) once the connection returns (TC9b).
+const int   BUF_MAX = 20;
+String      pendingBuf[BUF_MAX];
+int         bufCount = 0;
 
 void setLeds(bool g, bool y, bool r) {
   digitalWrite(PIN_LED_G, g);
@@ -124,9 +131,45 @@ void sampleSensors() {
   }
 }
 
-void sendReading() {
-  if (WiFi.status() != WL_CONNECTED) return;
+void bufferBody(const String& body) {
+  if (bufCount < BUF_MAX) {
+    pendingBuf[bufCount++] = body;                 // append
+  } else {
+    for (int i = 1; i < BUF_MAX; i++) pendingBuf[i - 1] = pendingBuf[i];
+    pendingBuf[BUF_MAX - 1] = body;                // drop oldest, keep newest
+  }
+}
 
+// POST one reading. If actuate, apply the returned command (only for the live
+// reading, never for replayed cached ones). Returns true on HTTP 200.
+bool postBody(const String& body, bool actuate) {
+  HTTPClient http;
+  http.begin(BACKEND_URL);
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-API-Key", API_KEY);
+  int code = http.POST(body);
+  bool ok = (code == 200);
+  if (ok && actuate) {
+    // The backend tells us EXACTLY what to do (TC5a, within one round-trip).
+    String resp = http.getString();
+    StaticJsonDocument<256> r;
+    if (deserializeJson(r, resp) == DeserializationError::Ok) {
+      applyCommand(r["led"] | "off", r["buzzer"] | false, r["relay"] | false);
+    }
+  }
+  http.end();
+  return ok;
+}
+
+void flushBuffer() {                               // resync cached readings (TC9b)
+  while (bufCount > 0) {
+    if (!postBody(pendingBuf[0], false)) return;   // stop on first failure, retry later
+    for (int i = 1; i < bufCount; i++) pendingBuf[i - 1] = pendingBuf[i];
+    bufCount--;
+  }
+}
+
+void sendReading() {
   int gasRaw   = analogRead(PIN_GAS);     // 0..4095
   int waterRaw = analogRead(PIN_WATER);   // 0..4095
 
@@ -143,26 +186,20 @@ void sendReading() {
   doc["gas_online"] = true;   // flip to false to demo OFFLINE (TC4d/TC23a)
   String body; serializeJson(doc, body);
 
-  HTTPClient http;
-  http.begin(BACKEND_URL);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("X-API-Key", API_KEY);
-  int code = http.POST(body);
-
-  if (code == 200) {
-    // The backend tells us EXACTLY what to do (TC5a, within one round-trip).
-    String resp = http.getString();
-    StaticJsonDocument<256> r;
-    if (deserializeJson(r, resp) == DeserializationError::Ok) {
-      applyCommand(r["led"] | "off", r["buzzer"] | false, r["relay"] | false);
-      Serial.printf("[%s] seq=%ld sent {f=%d g=%d w=%d m=%d} -> %s (score %.1f)\n",
-                    ZONE_NAME, seq, flameState, gasReport, waterRaw, pirReported,
-                    (const char*)(r["state"] | "?"), (float)(r["risk_score"] | 0.0));
-    }
-  } else {
-    Serial.printf("[%s] POST failed: %d\n", ZONE_NAME, code);
+  // Offline? cache the reading and resync later instead of losing it (TC9b).
+  if (WiFi.status() != WL_CONNECTED) {
+    bufferBody(body);
+    Serial.printf("[%s] offline — buffered reading (%d pending)\n", ZONE_NAME, bufCount);
+    return;
   }
-  http.end();
+  flushBuffer();                                   // send anything cached first
+  if (postBody(body, true)) {
+    Serial.printf("[%s] seq=%ld sent {f=%d g=%d w=%d m=%d}\n",
+                  ZONE_NAME, seq, flameState, gasReport, waterRaw, pirReported);
+  } else {
+    bufferBody(body);
+    Serial.printf("[%s] POST failed — buffered (%d pending)\n", ZONE_NAME, bufCount);
+  }
 }
 
 void loop() {

@@ -18,6 +18,9 @@ class WSManager:
         self._clients: List[WebSocket] = []
         self._lock = asyncio.Lock()
 
+    def has_clients(self) -> bool:
+        return len(self._clients) > 0
+
     async def connect(self, ws: WebSocket) -> None:
         await ws.accept()
         async with self._lock:

@@ -168,12 +168,32 @@ async def load(base, n_zones, seconds):
     dt = time.time() - t0
     print(f"Done: {sent} readings in {dt:.1f}s (~{sent/dt:.0f} readings/s). "
           f"Backend + dashboard stayed responsive.")
+    print("Tip: run 'python simulator.py clean' to remove the phantom zones afterward.")
+
+
+def clean_phantoms():
+    """Remove phantom load-test zones and their data so the grid is clean again.
+    Deletes children first because zones use ON DELETE RESTRICT."""
+    from app.database import SessionLocal
+    from app.models import Incident, Reading, Zone
+    db = SessionLocal()
+    try:
+        phantoms = db.query(Zone).filter(Zone.zone_key.like("phantom_%")).all()
+        for z in phantoms:
+            db.query(Reading).filter(Reading.zone_id == z.id).delete()
+            # deleting incidents cascades to incident_events + acknowledgments (DB-level)
+            db.query(Incident).filter(Incident.zone_id == z.id).delete()
+            db.delete(z)
+        db.commit()
+        print(f"Removed {len(phantoms)} phantom zone(s).")
+    finally:
+        db.close()
 
 
 # --------------------------------------------------------------------- main ---
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["baseline", "scenario", "load"])
+    ap.add_argument("command", choices=["baseline", "scenario", "load", "clean"])
     ap.add_argument("name", nargs="?", help="scenario name")
     ap.add_argument("--base", default=BASE)
     ap.add_argument("--zones", type=int, default=30)
@@ -189,6 +209,8 @@ def main():
         fn(args.base)
     elif args.command == "load":
         asyncio.run(load(args.base, args.zones, args.seconds))
+    elif args.command == "clean":
+        clean_phantoms()
 
 
 if __name__ == "__main__":

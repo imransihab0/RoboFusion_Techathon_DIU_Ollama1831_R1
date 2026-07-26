@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import risk
+from ..config import settings
 from ..database import get_db
 from ..models import Incident, IncidentEvent, User, Zone
 from ..security import current_user, require_admin
@@ -45,9 +46,12 @@ async def manual_override(body: OverrideRequest, db: Session = Depends(get_db),
 
     if body.action == "force_critical":
         zone.state = risk.CRITICAL
+        # keep the displayed score consistent with the forced state so the
+        # dashboard number, the state and the ranking all agree (TC25).
+        zone.risk_score = max(zone.risk_score, settings.CRITICAL_AT)
         zone.critical_since = zone.critical_since or now
         inc = Incident(zone_id=zone.id, hazard_types="manual", status="OPEN",
-                       peak_score=max(zone.risk_score, risk.CRITICAL_AT),
+                       peak_score=zone.risk_score,
                        peak_state=risk.CRITICAL, source="manual_override", created_at=now)
         db.add(inc)
         db.flush()

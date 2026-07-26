@@ -43,13 +43,19 @@ export default function App() {
       const prev = prevStates.current[z.zone_key]
       if (z.state === 'CRITICAL' && prev && prev !== 'CRITICAL') {
         newCritical = true
+        const id = `${z.zone_key}-${Date.now()}`
         setToasts(ts => [...ts, {
-          id: `${z.zone_key}-${Date.now()}`, zone_key: z.zone_key,
+          id, zone_key: z.zone_key,
           name: z.name, state: z.state, risk_score: z.risk_score, at: Date.now(),
         }])
+        // auto-expire so alerts stop demanding attention over time (TC15c)
+        setTimeout(() => setToasts(ts => ts.filter(t => t.id !== id)), 12000)
       }
       prevStates.current[z.zone_key] = z.state
     })
+    // clear toasts for any zone that is no longer CRITICAL (recovered/acknowledged-away)
+    const stillCritical = new Set(data.zones.filter(z => z.state === 'CRITICAL').map(z => z.zone_key))
+    setToasts(ts => ts.filter(t => stillCritical.has(t.zone_key)))
     if (newCritical) beep()
     setSnap(data)
   }

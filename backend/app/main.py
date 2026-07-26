@@ -27,7 +27,7 @@ async def _offline_sweeper():
         await asyncio.sleep(3)
         db = SessionLocal()
         try:
-            if mark_stale_offline(db):
+            if mark_stale_offline(db) and manager.has_clients():
                 await manager.broadcast({"type": "snapshot", "data": build_snapshot(db)})
         finally:
             db.close()

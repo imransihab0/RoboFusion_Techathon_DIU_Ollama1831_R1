@@ -93,6 +93,18 @@ def main():
     r = httpx.post(f"{BASE}/api/admin/override", headers=admauth,
                    json={"zone_key": "iot_lab", "action": "force_safe"})
     check("TC13 admin override allowed", r.status_code == 200, r.text[:60])
+
+    # TC23c force_critical: must not crash and must keep state/score consistent
+    r = httpx.post(f"{BASE}/api/admin/override", headers=admauth,
+                   json={"zone_key": "data_science_lab", "action": "force_critical", "reason": "drill"})
+    check("TC23c admin force_critical works", r.status_code == 200, r.text[:80])
+    snap = httpx.get(f"{BASE}/api/zones", headers=auth).json()
+    ds = [z for z in snap["zones"] if z["zone_key"] == "data_science_lab"][0]
+    check("force_critical keeps state+score consistent (TC25)",
+          ds["state"] == "CRITICAL" and ds["risk_score"] >= 65, f"state={ds['state']} score={ds['risk_score']}")
+    httpx.post(f"{BASE}/api/admin/override", headers=admauth,
+               json={"zone_key": "data_science_lab", "action": "force_safe"})
+
     r = httpx.get(f"{BASE}/api/zones")
     check("TC10b no token -> 401", r.status_code == 401)
 

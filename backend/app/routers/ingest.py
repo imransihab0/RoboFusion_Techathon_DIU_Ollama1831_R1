@@ -32,6 +32,9 @@ async def ingest(payload: Reading,
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, err)
 
     command, changed = process_reading(db, zone, payload)
-    if changed:
+    # Only build+push a snapshot if something changed AND a dashboard is actually
+    # listening — this keeps the ingest hot path cheap under heavy load (TC11a),
+    # e.g. 30+ phantom zones firing with no dashboard open.
+    if changed and manager.has_clients():
         await manager.broadcast({"type": "snapshot", "data": build_snapshot(db)})
     return command

@@ -76,6 +76,8 @@ def process_reading(db: Session, zone: Zone, payload) -> Tuple[dict, bool]:
     new_state = result.state if all_online else risk.OFFLINE
 
     prev_state = zone.state
+    prev_score = zone.risk_score
+    prev_occupied = zone.occupied
     now = datetime.utcnow()
 
     # 3) persist the raw reading (append-only history)
@@ -92,7 +94,13 @@ def process_reading(db: Session, zone: Zone, payload) -> Tuple[dict, bool]:
     zone.last_seen = now
     zone.state = new_state
 
-    changed = new_state != prev_state
+    # Broadcast not only on a state transition, but also when the score or
+    # occupancy moves meaningfully, so the dashboard reflects a hazard climbing
+    # WITHIN a band live (e.g. gas rising while still SAFE/WARNING), not just at
+    # threshold crossings (TC12a / graded response in TC2b/TC3b).
+    changed = (new_state != prev_state
+               or abs(result.score - prev_score) >= 0.5
+               or zone.occupied != prev_occupied)
 
     # 5) incident lifecycle
     if new_state == risk.CRITICAL:

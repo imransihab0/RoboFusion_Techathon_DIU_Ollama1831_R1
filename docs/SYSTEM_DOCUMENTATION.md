@@ -404,7 +404,9 @@ Content-Type: application/json
 ## 11. Resilience, backup & retention (Section D)
 
 - **Backend resilience (TC9):** stateless-per-request; rebuilds from the DB on
-  restart. Zone nodes cache locally and resync on reconnect (firmware buffers seq).
+  restart. Zone nodes **buffer readings locally while offline** (a fixed ring
+  buffer in the firmware) and replay them oldest-first on reconnect; monotonic
+  per-boot sequence numbers keep replayed readings from looking like duplicates.
 - **Backup (TC20):** SQLite → `sqlite3 scsrg.db ".backup backup/scsrg-$(date +%F).db"`
   on a schedule (or `.dump` to SQL). Recovery = restore the file; the gap lost is
   at most the readings since the last backup (readings are high-frequency and
