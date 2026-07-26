@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "author": "Team Ollama1831",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+
+    { "type": "wokwi-slide-switch", "id": "flame", "top": -120, "left": 200,
+      "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "gas", "top": -180, "left": 320,
+      "attrs": { "value": "0" } },
+    { "type": "wokwi-potentiometer", "id": "water", "top": -180, "left": 460,
+      "attrs": { "value": "0" } },
+    { "type": "wokwi-pir-motion-sensor", "id": "pir", "top": -60, "left": 340,
+      "attrs": {} },
+
+    { "type": "wokwi-buzzer", "id": "bz", "top": 180, "left": 200, "attrs": {} },
+    { "type": "wokwi-led", "id": "ledG", "top": 150, "left": 300, "attrs": { "color": "green" } },
+    { "type": "wokwi-led", "id": "ledY", "top": 150, "left": 360, "attrs": { "color": "yellow" } },
+    { "type": "wokwi-led", "id": "ledR", "top": 150, "left": 420, "attrs": { "color": "red" } },
+    { "type": "wokwi-resistor", "id": "rg", "top": 250, "left": 300, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "ry", "top": 250, "left": 360, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "rr", "top": 250, "left": 420, "attrs": { "value": "220" } },
+    { "type": "wokwi-relay-module", "id": "relay", "top": 260, "left": 500, "attrs": {} }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+
+    [ "flame:1", "esp:3V3", "red", [] ],
+    [ "flame:3", "esp:GND.1", "black", [] ],
+    [ "flame:2", "esp:D4", "green", [] ],
+
+    [ "gas:VCC", "esp:3V3", "red", [] ],
+    [ "gas:GND", "esp:GND.1", "black", [] ],
+    [ "gas:SIG", "esp:D34", "orange", [] ],
+
+    [ "water:VCC", "esp:3V3", "red", [] ],
+    [ "water:GND", "esp:GND.1", "black", [] ],
+    [ "water:SIG", "esp:D35", "blue", [] ],
+
+    [ "pir:VCC", "esp:5V", "red", [] ],
+    [ "pir:GND", "esp:GND.1", "black", [] ],
+    [ "pir:OUT", "esp:D5", "purple", [] ],
+
+    [ "esp:D25", "bz:1", "green", [] ],
+    [ "bz:2", "esp:GND.2", "black", [] ],
+
+    [ "esp:D26", "rg:1", "green", [] ],
+    [ "rg:2", "ledG:A", "green", [] ],
+    [ "ledG:C", "esp:GND.2", "black", [] ],
+
+    [ "esp:D27", "ry:1", "gold", [] ],
+    [ "ry:2", "ledY:A", "gold", [] ],
+    [ "ledY:C", "esp:GND.2", "black", [] ],
+
+    [ "esp:D14", "rr:1", "red", [] ],
+    [ "rr:2", "ledR:A", "red", [] ],
+    [ "ledR:C", "esp:GND.2", "black", [] ],
+
+    [ "relay:VCC", "esp:5V", "red", [] ],
+    [ "relay:GND", "esp:GND.3", "black", [] ],
+    [ "esp:D32", "relay:IN", "green", [] ]
+  ],
+  "dependencies": {}
+}

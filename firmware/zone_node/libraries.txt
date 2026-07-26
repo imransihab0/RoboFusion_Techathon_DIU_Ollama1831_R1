@@ -1,0 +1,2 @@
+# Wokwi library dependencies (auto-installed by the Wokwi simulator).
+ArduinoJson

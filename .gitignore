@@ -1,0 +1,31 @@
+# Python
+backend/venv/
+__pycache__/
+*.pyc
+backend/scsrg.db
+backend/scsrg.db-wal
+backend/scsrg.db-shm
+*.db
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# Wokwi build artifacts
+firmware/**/.pio/
+firmware/**/build/
+
+# PDF build artifacts (regenerate with docs/build_pdf.mjs); keep the PDF itself
+docs/marked.min.js
+docs/mermaid.min.js
+docs/SYSTEM_DOCUMENTATION.html
+
+# Keep the confidential case/problem-statement PDF OUT of the public repo
+RoboFusion_1.0_SCS-RG_Round1_Case.pdf

@@ -1,0 +1,10 @@
+# Wokwi VS Code extension config.
+# Build the sketch first (Arduino CLI or PlatformIO), then point these at the
+# resulting ELF/HEX. Example paths shown for arduino-cli FQBN esp32:esp32:esp32.
+[wokwi]
+version = 1
+firmware = ".pio/build/esp32dev/firmware.bin"
+elf = ".pio/build/esp32dev/firmware.elf"
+
+# The Wokwi VS Code extension can reach a backend running on your host machine.
+# Use your machine's LAN IP in BACKEND_URL inside zone_node.ino (not 127.0.0.1).
